@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>달밤의 VFX 전시장</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<meta name="description" content="마법진, 폭발, 검기, 보호막, 포털을 브라우저에서 재생하고 느리게 보거나 되감아 봅니다. Three.js로 만들었습니다."><meta property="og:title" content="달밤의 VFX 전시장"><meta property="og:description" content="마법진, 폭발, 검기, 보호막, 포털을 브라우저에서 재생하고 느리게 보거나 되감아 봅니다. Three.js로 만들었습니다."><meta property="og:image" content="https://saltlake00.github.io/opus-55-56/vfx/post/button.jpg"><meta property="og:url" content="https://saltlake00.github.io/opus-55-56/vfx/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#05090d;color:#e6eef0;font:15px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}#c:active{cursor:grabbing}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:14px;background:#05090d;z-index:5;padding:24px;transition:opacity .7s}#load.gone{opacity:0;pointer-events:none}
+h1{font-size:clamp(28px,5vw,40px);font-weight:600;line-height:1.1;margin:0}#load p{margin:0;color:#a9babf;max-width:34em}
+#load div{height:3px;background:#1b272c}#bar{display:block;height:100%;width:0;background:#7fe3c4;transition:width .2s}
+#ui{position:fixed;inset:auto 0 0;padding:44px 20px 16px;background:linear-gradient(transparent,#03070bcc);opacity:0;transition:opacity .5s;pointer-events:none}
+.ready #ui{opacity:1}.bare #ui{opacity:0}#ui>*{max-width:980px;margin-inline:auto;pointer-events:auto}.bare #ui>*{pointer-events:none}
+#fx{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;border-radius:4px}
+#fx button{background:#0c161cb8;font-weight:500;padding:0 6px;border-bottom:2px solid transparent}#fx button:hover{background:#17262ddd}
+#fx button[aria-pressed=true]{background:#dfeeea;color:#071014}
+kbd{font:inherit;opacity:.6;margin-right:.5em}
+#seek{display:block;width:100%;height:28px;margin-block:2px;accent-color:#dfeeea;cursor:pointer}
+#opt{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center;font-size:14px;color:#c3d0d3}#opt button{padding:0 2px}#opt button:hover{color:#fff}
+#opt [aria-pressed]::before{content:"";display:inline-block;width:9px;height:9px;border:1.5px solid currentColor;border-radius:50%;margin-right:.45em}#opt [aria-pressed=true]::before{background:currentColor}
+#opt span{margin-left:auto;color:#93a5aa}
+#sound{display:flex;align-items:center;gap:10px}#vol{width:130px;height:44px;margin:0;accent-color:#dfeeea;cursor:pointer;touch-action:none}
+:focus-visible{outline:2px solid #7fe3c4;outline-offset:2px}
+@media(max-width:700px){#ui{padding:36px 10px 8px}kbd{display:none}#fx button{font-size:14px;padding:0 2px}#opt span{display:none}#sound{order:9;flex:1 0 100%}#vol{flex:1}#opt{justify-content:space-between;gap:0 6px;font-size:13px}#opt [aria-pressed]::before{width:8px;height:8px;margin-right:.3em}}
+/* 블로그 글에 끼운 낮은 창: 소리 단추를 위로 올려 그림을 덜 가린다 */
+@media(max-height:600px){#ui{padding:24px 10px 4px}#seek{height:22px;margin-block:0}#opt span{display:none}#sound{position:fixed;top:4px;right:8px;padding:0 10px;background:#0c161cb8;border-radius:4px}#vol{flex:none;width:96px}#opt{justify-content:space-between}#c{touch-action:pan-y}#load{gap:10px;padding:16px;font-size:14px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+</head><body>
+<canvas id="c" aria-label="이펙트가 재생되는 3D 화면"></canvas>
+<div id="load"><h1>달밤의 VFX 전시장</h1><p>폭발과 소환 장면에서 화면이 잠깐 밝아집니다. 기본은 약한 섬광이고, 강한 섬광은 직접 켤 때만 나옵니다. 효과음은 화면을 처음 누를 때부터 들립니다.</p><div><i id="bar"></i></div><p id="what" role="status">여는 중</p></div>
+<div id="ui">
+<div id="fx"><button data-fx><kbd>1</kbd>마법진</button><button data-fx><kbd>2</kbd>폭발</button><button data-fx><kbd>3</kbd>검기</button><button data-fx><kbd>4</kbd>보호막</button><button data-fx><kbd>5</kbd>포털</button></div>
+<input id="seek" type="range" min="0" max="8" step="0.01" value="0" aria-label="재생 위치">
+<div id="opt"><button id="pause">멈춤</button><button id="slow" aria-pressed="false">4배 느리게</button><button id="tour" aria-pressed="false">연속 재생</button><button id="flash" aria-pressed="false">강한 섬광</button><div id="sound"><button id="mute" aria-pressed="false">음소거</button><input id="vol" type="range" min="0" max="100" step="1" value="80" aria-label="소리 크기"></div><span>끌면 시점이 돌고, 휠로 다가갑니다. M은 음소거, H는 단추 숨기기입니다.</span></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body></html>
