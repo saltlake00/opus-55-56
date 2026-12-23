@@ -2,7 +2,7 @@
 export function makeSound() {
   let ctx = null, gain = null, src = null, at = 0, off = 0, key = '', vol = .8, mute = false; const raw = [], buf = [];
   try { const o = JSON.parse(localStorage.getItem('vfx-sound')); if (o) { vol = Math.min(1, Math.max(0, +o.vol)); if (!(vol >= 0)) vol = .8; mute = !!o.mute; } } catch { }
-  for (let i = 0; i < 5; i++) { raw[i] = fetch(`snd/${i + 1}.mp3`).then(r => { if (!r.ok) throw Error('snd ' + r.status); return r.arrayBuffer(); }); raw[i].catch(e => console.warn('소리를 읽지 못했습니다', e)); }
+  for (let i = 0; i < 5; i++) { raw[i] = fetch(`snd/${i + 1}.mp3?v=317ce1`).then(r => { if (!r.ok) throw Error('snd ' + r.status); return r.arrayBuffer(); }); raw[i].catch(e => console.warn('소리를 읽지 못했습니다', e)); }
   const stop = () => { if (!src) return; const s = src, g = s.g, n = ctx.currentTime; src = null; key = ''; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0, n + .03); s.stop(n + .04); };
   const level = () => { if (gain) gain.gain.setTargetAtTime(mute ? 0 : vol * vol, ctx.currentTime, .015); try { localStorage.setItem('vfx-sound', JSON.stringify({ vol, mute })); } catch { } };
   let beat = 0; setInterval(() => { if (src && performance.now() - beat > 450) stop(); }, 200);   // 브라우저가 화면 갱신을 멈추면(글을 내려 창이 가려짐) 소리도 멈춘다
