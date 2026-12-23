@@ -1,7 +1,7 @@
 import { THREE, V, U, L, clamp, mix, ss, outCubic, outExpo, loadTextures, Pipeline, fxMat, mesh, VS, FV } from './core.js';
 import { buildStage } from './stage.js';
 import { menhir, shatter, slice, Pieces, rockPatch, stoneU } from './stone.js';
-import { makeSound } from './sound.js';
+import { snd, started, showSound } from './start.js';
 import * as summon from './fx-summon.js';
 import * as blast from './fx-blast.js';
 import * as slash from './fx-slash.js';
@@ -68,15 +68,14 @@ async function main() {
   await step(90, '셰이더를 데우는 중');                    // 첫 재생에서 끊기지 않게 미리 한 번씩 그린다
   { const W = pipe.w, H = pipe.h; pipe.size(96, 54); for (let i = 0; i < 5; i++) { for (const x of fx[i].warm || [.4, .7]) frame(i, fx[i].dur * x); await step(90 + i * 2, '셰이더를 데우는 중'); } pipe.size(W, H); }
 
-  const snd = makeSound(), btn = [...document.querySelectorAll('[data-fx]')], seek = $('seek');
-  const mark = () => { btn.forEach((b, i) => b.setAttribute('aria-pressed', i === cur)); $('pause').textContent = playing ? '멈춤' : t >= fx[cur].dur ? '다시' : '이어서'; $('slow').setAttribute('aria-pressed', speed < 1); $('tour').setAttribute('aria-pressed', tour); $('flash').setAttribute('aria-pressed', !softFlash); $('mute').setAttribute('aria-pressed', snd.mute); if (document.activeElement !== $('vol') || snd.mute) $('vol').value = snd.mute ? 0 : snd.vol * 100; };
+  const btn = [...document.querySelectorAll('[data-fx]')], seek = $('seek');
+  const mark = () => { btn.forEach((b, i) => b.setAttribute('aria-pressed', i === cur)); $('pause').textContent = playing ? '멈춤' : t >= fx[cur].dur ? '다시' : '이어서'; $('slow').setAttribute('aria-pressed', speed < 1); $('tour').setAttribute('aria-pressed', tour); $('flash').setAttribute('aria-pressed', !softFlash); showSound(); };
   const play = (i, keep) => { if (!keep) tour = false; cur = i; t = 0; playing = true; dip = calm ? 0 : .8; seek.max = fx[i].dur; mark(); };
   const toggle = () => { if (!playing && t >= fx[cur].dur) return play(cur, tour); playing = !playing; mark(); };
-  btn.forEach((b, i) => b.onclick = () => play(i)); $('pause').onclick = toggle; $('slow').onclick = () => { speed = speed < 1 ? 1 : .25; mark(); }; $('tour').onclick = () => { tour = !tour; if (tour) play(0, true); else mark(); }; $('mute').onclick = () => { snd.toggleMute(); mark(); }; $('vol').oninput = () => { snd.setVol($('vol').value / 100); mark(); };
-  for (const k of ['pointerup', 'click', 'touchend', 'keydown']) addEventListener(k, () => snd.wake(), true);
+  btn.forEach((b, i) => b.onclick = () => play(i)); $('pause').onclick = toggle; $('slow').onclick = () => { speed = speed < 1 ? 1 : .25; mark(); }; $('tour').onclick = () => { tour = !tour; if (tour) play(0, true); else mark(); };
   $('flash').onclick = () => { softFlash = !softFlash; mark(); };
   seek.oninput = () => { t = +seek.value; playing = false; dip = 0; mark(); };
-  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const n = '12345'.indexOf(e.key); if (n >= 0 && e.key) { play(n); } else if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); } else if (e.code === 'KeyS') $('slow').click(); else if (e.code === 'KeyA') $('tour').click(); else if (e.code === 'KeyM') $('mute').click(); else if (e.code === 'KeyH') document.body.classList.toggle('bare'); });
+  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || !document.body.classList.contains('ready') && e.code !== 'KeyM') return; const n = '12345'.indexOf(e.key); if (n >= 0 && e.key) { play(n); } else if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); } else if (e.code === 'KeyS') $('slow').click(); else if (e.code === 'KeyA') $('tour').click(); else if (e.code === 'KeyM') $('mute').click(); else if (e.code === 'KeyH') document.body.classList.toggle('bare'); });
   const pt = new Map(); let pinch = 0;
   canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); pt.set(e.pointerId, [e.clientX, e.clientY]); };
   canvas.onpointerup = canvas.onpointercancel = e => { pt.delete(e.pointerId); pinch = 0; };
@@ -95,8 +94,10 @@ async function main() {
     if (raw < .25 && !document.hidden) acc.push(raw); if (acc.length >= 50) { acc.sort((a, b) => a - b); const m = acc[25]; acc = []; if (m > .024 && pr > .6) { pr = Math.max(.6, pr * (m > .04 ? .7 : .85)); fit(); } }   // 느린 기기에서는 해상도를 내린다
   };
   window.__vfx = { snd, get t() { return t; }, frame(i, tt) { cur = i; t = tt; amb = 40 + i * 9 + tt; dip = 0; frame(i, tt); }, durs: fx.map(f => f.dur), lands: fx.map(f => f.lands || []), off, info: renderer.info, get pr() { return pr; }, gl: renderer.getContext() };
-  $('load').classList.add('gone'); document.body.classList.add('ready');
-  if (CAP) { fit(); return; }
-  play(0); requestAnimationFrame(loop);
+  const begin = () => { $('opt').insertBefore($('sound'), $('opt').querySelector('span')); $('load').classList.add('gone'); document.body.classList.add('ready'); };
+  if (CAP) { begin(); fit(); return; }
+  // 다 읽으면 멈춘 장면 하나를 뒤에 깔고, 「시작」을 누를 때까지 아무것도 재생하지 않는다
+  const still = () => { amb = 50; frame(4, 3); }; still(); addEventListener('resize', still); $('what').textContent = '준비됐습니다.'; document.body.classList.add('loaded');
+  await started; removeEventListener('resize', still); begin(); snd.wake(); play(0); last = performance.now(); requestAnimationFrame(loop);
 }
 main().catch(e => { console.error(e); $('what').textContent = '불러오다가 멈췄습니다: ' + e.message; });
